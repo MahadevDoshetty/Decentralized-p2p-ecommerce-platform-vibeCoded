@@ -1,0 +1,13 @@
+node_modules/
+.next/
+dist/
+out/
+coverage/
+.env
+.env.local
+.env.*.local
+
+backend/data/products.json
+
+contracts/artifacts/
+contracts/cache/
