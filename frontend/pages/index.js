@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { connectWallet, getEscrowContract, hasMetaMask, toWei } from "../lib/eth";
+import { useWallet } from "../context/WalletContext";
+import { connectWallet, getEscrowContract, toWei } from "../lib/eth";
+import { shortAddr } from "../lib/utils";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
-function shortAddr(a) {
-  if (!a) return "";
-  return `${a.slice(0, 6)}…${a.slice(-4)}`;
-}
 
 function loadLocalEscrows() {
   if (typeof window === "undefined") return {};
@@ -23,9 +20,8 @@ function saveLocalEscrows(map) {
 }
 
 export default function Home() {
-  const [account, setAccount] = useState("");
+  const { account, setAccount, loading, setLoading } = useWallet();
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
 
   const [newTitle, setNewTitle] = useState("");
@@ -48,12 +44,6 @@ export default function Home() {
   useEffect(() => {
     refresh().catch((e) => setErr(e.message || "Failed to load products"));
   }, []);
-
-  async function onConnect() {
-    setErr("");
-    const { address } = await connectWallet();
-    setAccount(address);
-  }
 
   async function createProduct(e) {
     e.preventDefault();
@@ -99,7 +89,7 @@ export default function Home() {
       const { signer, address } = await connectWallet();
       setAccount(address);
 
-      const orderId = Date.now(); // minimal unique-ish id
+      const orderId = Date.now();
       const contract = getEscrowContract(signer);
       const tx = await contract.createEscrow(orderId, p.seller, {
         value: toWei(p.priceEth)
@@ -162,113 +152,126 @@ export default function Home() {
   );
 
   return (
-    <main style={{ fontFamily: "system-ui, Arial", padding: 16, maxWidth: 900 }}>
-      <h2>Decentralized P2P E-Commerce (MVP)</h2>
+    <>
+      <section className="hero">
+        <h1>Trade peer-to-peer, settle on-chain</h1>
+        <p>
+          List products, buy with escrowed ETH, and release funds when delivery is confirmed.
+        </p>
+      </section>
 
-      <div style={{ marginBottom: 12 }}>
-        {!hasMetaMask() ? (
-          <b>MetaMask not detected.</b>
-        ) : (
-          <button onClick={onConnect} disabled={loading}>
-            {account ? `Wallet: ${shortAddr(account)}` : "Connect MetaMask"}
-          </button>
-        )}
-        <span style={{ marginLeft: 12, fontSize: 12 }}>
-          Contract:{" "}
-          {process.env.NEXT_PUBLIC_CONTRACT_ADDRESS
-            ? shortAddr(process.env.NEXT_PUBLIC_CONTRACT_ADDRESS)
-            : "(not set)"}
-        </span>
-      </div>
+      {err ? <div className="alert alert--error">{err}</div> : null}
 
-      {err ? (
-        <div style={{ padding: 8, background: "#fee", border: "1px solid #f99" }}>
-          {err}
-        </div>
-      ) : null}
-
-      <section style={{ marginTop: 18 }}>
-        <h3>List a product (seller)</h3>
-        <form onSubmit={createProduct} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input
-            placeholder="Title"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            style={{ padding: 8, minWidth: 240 }}
-          />
-          <input
-            placeholder="Price (ETH)"
-            value={newPriceEth}
-            onChange={(e) => setNewPriceEth(e.target.value)}
-            style={{ padding: 8, width: 140 }}
-          />
-          <button type="submit" disabled={loading || !newTitle.trim()}>
-            Create
-          </button>
-        </form>
-        <div style={{ fontSize: 12, marginTop: 6 }}>
-          Seller address is your connected wallet.
+      <section className="section">
+        <h2 className="section__title">List a product</h2>
+        <p className="section__hint">Seller address is your connected wallet.</p>
+        <div className="card">
+          <form onSubmit={createProduct} className="form-row">
+            <input
+              className="input input--grow"
+              placeholder="Product title"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+            />
+            <input
+              className="input input--narrow"
+              placeholder="Price (ETH)"
+              value={newPriceEth}
+              onChange={(e) => setNewPriceEth(e.target.value)}
+            />
+            <button type="submit" className="btn btn--primary" disabled={loading || !newTitle.trim()}>
+              Create listing
+            </button>
+          </form>
         </div>
       </section>
 
-      <section style={{ marginTop: 18 }}>
-        <h3>Products</h3>
-        <button onClick={() => refresh()} disabled={loading}>
-          Refresh
-        </button>
-        <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
+      <section className="section">
+        <div className="section__head">
+          <h2 className="section__title">Marketplace</h2>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => refresh()} disabled={loading}>
+            Refresh
+          </button>
+        </div>
+
+        <div className="grid grid--products">
           {products.map((p) => (
-            <div key={p.id} style={{ border: "1px solid #ddd", padding: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <article key={p.id} className="card card--interactive product-card">
+              <div className="product-card__top">
                 <div>
-                  <b>{p.title}</b>
-                  <div style={{ fontSize: 12, color: "#444" }}>
-                    Price: {p.priceEth} ETH • Seller: {shortAddr(p.seller)}
+                  <h3 className="card__title">{p.title}</h3>
+                  <div className="card__meta">
+                    <span>Seller {shortAddr(p.seller)}</span>
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <button onClick={() => buyProduct(p)} disabled={loading}>
-                    Buy (escrow)
-                  </button>
-                  <Link href={`/product/${p.id}`}>Details</Link>
-                </div>
+                <span className="price-badge">{p.priceEth} ETH</span>
               </div>
-            </div>
+              <div className="card__actions">
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => buyProduct(p)}
+                  disabled={loading}
+                >
+                  Buy with escrow
+                </button>
+                <Link href={`/product/${p.id}`} className="btn btn--ghost btn--sm">
+                  Details
+                </Link>
+              </div>
+            </article>
           ))}
-          {products.length === 0 ? <div>No products yet.</div> : null}
         </div>
+        {products.length === 0 ? (
+          <div className="empty-state">No products yet. Be the first to list something.</div>
+        ) : null}
       </section>
 
-      <section style={{ marginTop: 18 }}>
-        <h3>My local escrows (from this browser)</h3>
-        <div style={{ fontSize: 12, marginBottom: 8 }}>
-          After buying, the app stores the generated <b>orderId</b> in localStorage so you can
-          confirm/withdraw.
-        </div>
-        <div style={{ display: "grid", gap: 10 }}>
+      <section className="section">
+        <h2 className="section__title">My escrows</h2>
+        <p className="section__hint">
+          After buying, the order ID is saved in this browser so you can confirm delivery or withdraw.
+        </p>
+
+        <div className="grid">
           {escrowsList.map((o) => (
-            <div key={o.orderId} style={{ border: "1px solid #ddd", padding: 12 }}>
-              <div>
-                <b>{o.title}</b> • {o.priceEth} ETH
+            <article key={o.orderId} className="card">
+              <h3 className="card__title">{o.title}</h3>
+              <div className="card__meta">
+                <span className="price-badge" style={{ margin: 0 }}>
+                  {o.priceEth} ETH
+                </span>
+                <span>
+                  orderId <code>{o.orderId}</code>
+                </span>
+                <span>buyer {shortAddr(o.buyer)}</span>
+                <span>seller {shortAddr(o.seller)}</span>
               </div>
-              <div style={{ fontSize: 12, color: "#444" }}>
-                orderId: <code>{o.orderId}</code> • buyer: {shortAddr(o.buyer)} • seller:{" "}
-                {shortAddr(o.seller)}
-              </div>
-              <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
-                <button onClick={() => confirmDelivery(o.orderId)} disabled={loading}>
-                  Confirm delivery (buyer)
+              <div className="escrow-actions">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  onClick={() => confirmDelivery(o.orderId)}
+                  disabled={loading}
+                >
+                  Confirm delivery
                 </button>
-                <button onClick={() => withdraw(o.orderId)} disabled={loading}>
-                  Withdraw (seller)
+                <button
+                  type="button"
+                  className="btn btn--success"
+                  onClick={() => withdraw(o.orderId)}
+                  disabled={loading}
+                >
+                  Withdraw
                 </button>
               </div>
-            </div>
+            </article>
           ))}
-          {escrowsList.length === 0 ? <div>No local escrows yet.</div> : null}
         </div>
+        {escrowsList.length === 0 ? (
+          <div className="empty-state">No local escrows yet. Purchase a product to start one.</div>
+        ) : null}
       </section>
-    </main>
+    </>
   );
 }
-

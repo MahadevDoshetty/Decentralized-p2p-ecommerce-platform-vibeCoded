@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 
@@ -20,25 +21,53 @@ export default function ProductDetails() {
     })().catch((e) => setErr(e.message || "Failed"));
   }, [id]);
 
-  if (err) return <main style={{ padding: 16 }}>{err}</main>;
-  if (!product) return <main style={{ padding: 16 }}>Loading…</main>;
+  if (err) {
+    return (
+      <>
+        <Link href="/" className="back-link">
+          ← Back to marketplace
+        </Link>
+        <div className="alert alert--error">{err}</div>
+      </>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="loading-screen">
+        <div className="spinner" aria-hidden />
+        <span>Loading product…</span>
+      </div>
+    );
+  }
 
   return (
-    <main style={{ fontFamily: "system-ui, Arial", padding: 16, maxWidth: 900 }}>
-      <h2>Product</h2>
-      <div style={{ border: "1px solid #ddd", padding: 12 }}>
-        <div>
-          <b>{product.title}</b>
+    <>
+      <Link href="/" className="back-link">
+        ← Back to marketplace
+      </Link>
+
+      <section className="hero" style={{ marginBottom: 28 }}>
+        <h1>{product.title}</h1>
+        <p>Product listing #{product.id}</p>
+      </section>
+
+      <div className="card product-detail">
+        <p className="product-detail__price">{product.priceEth} ETH</p>
+        <div className="card__meta">
+          <span>Seller</span>
         </div>
-        <div style={{ fontSize: 12, color: "#444" }}>
-          Price: {product.priceEth} ETH • Seller: {product.seller}
+        <p className="product-detail__seller">{product.seller}</p>
+        <p className="section__hint" style={{ marginTop: 20 }}>
+          Purchases are made from the home page. Buying creates an on-chain escrow and stores the
+          order ID in this browser.
+        </p>
+        <div className="card__actions">
+          <Link href="/" className="btn btn--primary">
+            Go to marketplace
+          </Link>
         </div>
       </div>
-      <p style={{ fontSize: 12, color: "#444" }}>
-        Buying is on the home page (it creates an escrow and stores the orderId locally).
-      </p>
-      <button onClick={() => router.push("/")}>Back</button>
-    </main>
+    </>
   );
 }
-
