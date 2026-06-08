@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { useAuth } from "../context/AuthContext";
 import { useWallet } from "../context/WalletContext";
 import { shortAddr } from "../lib/utils";
 
 export default function Layout({ children }) {
+  const { user, logout } = useAuth();
   const { account, onConnect, loading, hasWallet } = useWallet();
   const contractAddr = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS;
 
@@ -19,6 +21,26 @@ export default function Layout({ children }) {
           </Link>
 
           <div className="header-actions">
+            {user ? (
+              <>
+                <span className="user-pill" title={user.email}>
+                  {user.name}
+                </span>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={logout}>
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="btn btn--ghost btn--sm">
+                  Log in
+                </Link>
+                <Link href="/signup" className="btn btn--primary btn--sm">
+                  Sign up
+                </Link>
+              </>
+            )}
+
             {contractAddr ? (
               <div className="contract-pill" title={contractAddr}>
                 <span>Escrow</span> {shortAddr(contractAddr)}
